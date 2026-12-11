@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1b2c">
 <title>Presentasi PKL</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -799,6 +803,38 @@
   }
   .slide5.active .footer{animation:tickRise .8s var(--ease-out) 1.25s forwards}
 
+  /* fullscreen control (touch devices) */
+  .fs-btn{
+    display:none;position:fixed;right:14px;top:14px;z-index:50;
+    width:42px;height:42px;padding:0;border-radius:50%;
+    place-items:center;
+    color:var(--accent);
+    background:rgba(10,20,34,.62);
+    border:1px solid rgba(124,199,255,.35);
+    box-shadow:0 10px 24px -12px rgba(2,6,12,.8);
+    cursor:pointer;
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    transition:border-color .3s ease,box-shadow .3s ease,opacity .4s ease;
+  }
+  .fs-btn svg{width:18px;height:18px;display:block}
+  .fs-btn:hover{border-color:rgba(124,199,255,.7);box-shadow:0 0 16px rgba(124,199,255,.2)}
+  @media (pointer:coarse){
+    .fs-btn{display:grid}
+  }
+  .fs-btn.fs-hidden{opacity:0;pointer-events:none}
+  .fs-hint{
+    position:fixed;left:50%;bottom:26px;z-index:50;
+    transform:translate(-50%,14px);
+    padding:10px 16px;border-radius:8px;
+    font-family:"IBM Plex Mono",Consolas,monospace;
+    font-size:10.5px;letter-spacing:.6px;line-height:1.5;text-align:center;
+    color:#d8e6f4;background:rgba(10,20,34,.88);
+    border:1px solid rgba(124,199,255,.3);
+    opacity:0;pointer-events:none;
+    transition:opacity .35s ease,transform .35s var(--ease-out);
+  }
+  .fs-hint.show{opacity:1;transform:translate(-50%,0)}
+
   /* export / accessibility */
   @media print{
     @page{size:1280px 720px;margin:0}
@@ -809,6 +845,7 @@
       transform:none;break-after:page;
     }
     .gal-btn,.gal-dots{display:none}
+    .fs-btn,.fs-hint{display:none}
     *,*::before,*::after{animation:none !important;transition:none !important}
     .title .line-inner{transform:none}
     .slide3 .title .line-inner{transform:none}
@@ -841,6 +878,15 @@
 </style>
 </head>
 <body>
+  <button class="fs-btn" type="button" aria-label="Layar penuh">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9"></path>
+      <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9"></path>
+      <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"></path>
+      <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"></path>
+    </svg>
+  </button>
+  <div class="fs-hint" role="status"></div>
   <main class="stage">
   <section class="slide">
     <div class="glow"></div>
@@ -1178,7 +1224,7 @@
       document.addEventListener('touchend',e=>{
         if(!tsOn) return;
         tsOn=false;
-        if(e.target&&e.target.closest&&e.target.closest('.browser-win,.kegiatan-layout')) return;
+        if(e.target&&e.target.closest&&e.target.closest('.browser-win,.kegiatan-layout,.fs-btn')) return;
         const t=e.changedTouches[0];
         const dx=t.clientX-tsX,dy=t.clientY-tsY;
         if(Date.now()-tsT>900) return;
@@ -1393,6 +1439,56 @@
       }
       show(0);
       play();
+    })();
+  </script>
+
+  <script>
+    (function(){
+      const btn=document.querySelector('.fs-btn');
+      const hint=document.querySelector('.fs-hint');
+      if(!btn) return;
+      const root=document.documentElement;
+      const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+      const supported=!!(root.requestFullscreen||root.webkitRequestFullscreen);
+      let hintTimer=null;
+
+      function showHint(msg){
+        if(!hint) return;
+        hint.textContent=msg;
+        hint.classList.add('show');
+        clearTimeout(hintTimer);
+        hintTimer=setTimeout(()=>hint.classList.remove('show'),3400);
+      }
+
+      btn.addEventListener('click',()=>{
+        if(fsEl()){
+          const exit=document.exitFullscreen||document.webkitExitFullscreen;
+          if(exit) exit.call(document);
+          return;
+        }
+        if(!supported){
+          showHint('Layar penuh tidak didukung browser ini. Di iPhone: Share lalu "Add to Home Screen".');
+          return;
+        }
+        const req=(root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+        if(req&&req.then){
+          req.then(()=>{
+            try{
+              if(screen.orientation&&screen.orientation.lock){
+                const p=screen.orientation.lock('landscape');
+                if(p&&p.catch) p.catch(()=>{});
+              }
+            }catch(err){}
+          }).catch(()=>{});
+        }
+      });
+
+      document.addEventListener('fullscreenchange',()=>{
+        window.dispatchEvent(new Event('resize'));
+      });
+      document.addEventListener('webkitfullscreenchange',()=>{
+        window.dispatchEvent(new Event('resize'));
+      });
     })();
   </script>
 </body>
